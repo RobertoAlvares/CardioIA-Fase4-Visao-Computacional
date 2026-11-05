@@ -2,3 +2,11 @@
 *.tsv
 *.xls
 *.xlsx
+
+# CardioIA Fase 4
+# CSV da divisão treino/validação/teste é entregável (o template ignora *.csv)
+!document/resultados/*.csv
+# pesos de modelo e imagens do dataset não entram no git (binário pesado)
+*.pt
+*.jpg
+__pycache__/

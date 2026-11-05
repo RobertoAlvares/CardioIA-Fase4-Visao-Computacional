@@ -1,0 +1,80 @@
+# CardioIA · Fase 4 — Relatório: pré-processamento e classificação de ECG com CNN
+
+**Roberto Almeida Alvares · RM568265 · 2TIAOR · Grupo 2** · notebook:
+[`src/fase4/CardioIA_Fase4_Visao_Computacional.ipynb`](../src/fase4/CardioIA_Fase4_Visao_Computacional.ipynb)
+
+## 1. Dataset escolhido
+
+*ECG Images dataset of Cardiac Patients* — Ali Haider Khan e Muzammil Hussain, Mendeley Data v2,
+DOI [10.17632/gwbz3fsgp8.2](https://doi.org/10.17632/gwbz3fsgp8.2), licença **CC BY 4.0**. Laudos impressos de ECG
+de 12 derivações do Ch. Pervaiz Elahi Institute of Cardiology (Multan, Paquistão), em 4 classes: Normal,
+Infarto agudo (MI), Histórico de infarto (PMI) e Batimento anormal (HB).
+
+**Por que este e não o NIH Chest X-ray sugerido:** o CardioIA é de cardiologia; este dataset já foi a fonte de
+imagens da Fase 1; tem procedência e licença claras; e cabe no projeto (928 arquivos, ~615 MB, contra ~45 GB).
+**Alterações feitas** (exigência da CC BY): recorte, tons de cinza, remoção da grade e redimensionamento.
+
+## 2. Auditoria antes de treinar — o achado que mudou o pipeline
+
+| Classe | Arquivos | Imagens únicas | Cópias por imagem |
+|---|---|---|---|
+| Normal | 284 | 142 | 2,0 |
+| Infarto agudo (MI) | 239 | **30** | **8,0** |
+| Histórico de infarto (PMI) | 172 | 86 | 2,0 |
+| Batimento anormal (HB) | 233 | 233 | 1,0 |
+| **Total** | **928** | **491** | 1,9 |
+
+Comparando o SHA-256 dos pixels decodificados (e também o do arquivo), **só 491 dos 928 arquivos são imagens
+diferentes**. Na classe MI, cada laudo aparece 8 vezes (ex.: `MI(1)`, `MI(31)`, `MI(61)`… `MI(211)` são a mesma
+imagem). Nenhuma imagem idêntica tem dois rótulos, e não há quase-duplicatas entre as únicas (distância mínima de
+15 bits em 256 no hash perceptual).
+
+**Consequência:** numa divisão 70/15/15 por arquivo, **60% das imagens de teste (84 de 140) teriam cópia idêntica no
+treino** — 100% das de MI. O teste mediria memória. **Decisão:** deduplicar antes de dividir e tratar o
+desbalanceamento que sobra (MI vira a menor classe, com 30 imagens) com pesos por classe na função de perda.
+
+## 3. Pipeline de pré-processamento (Parte 1)
+
+| Etapa | O que faz | Justificativa |
+|---|---|---|
+| Recorte | mantém só a área do traçado; coordenadas fixas, calibradas no layout (as 928 imagens têm 2213×1572 px e o mesmo layout) | o cabeçalho tem **ID do paciente, sexo e data/hora**; o rodapé tem a **frequência cardíaca**. Tirar os dois é minimização (LGPD, art. 6º, III) e evita que a CNN aprenda a "ler" texto em vez da onda |
+| Tons de cinza | RGB → 1 canal | a cor não carrega informação clínica |
+| Remoção da grade | pixel acima de 140 (em 0–255) vira branco | a grade milimetrada é igual em todas as classes: é ruído; o traço é preto |
+| Redimensionamento | 2080×1211 → **384×224**, interpolação por área | preserva a proporção (~1,7) e cabe em CPU; a interpolação por área não cria serrilhado no traço fino |
+| Conversão de formato | JPEG → **PNG** em cache → tensor `float32` | PNG não acrescenta artefato de compressão; o cache evita reprocessar a cada época |
+| Normalização | pixel/255, depois média 0,960 e desvio 0,123 **do treino** | estatística só do treino, para não vazar informação do teste |
+| Divisão | 70/15/15 sobre as 491 únicas, estratificada, semente 42 → **343 / 74 / 74** | validação escolhe a época (parada antecipada); teste usado uma vez |
+| Aumento (só treino) | deslocamento de 2–3% e escala de ±3% | **sem espelhar nem girar**: ECG espelhado inverte o tempo ou a polaridade, e vira outro exame |
+
+## 4. Modelos e resultados (Parte 2) — teste com 74 imagens nunca vistas
+
+| Modelo | Parâmetros treinados | Acurácia | Precisão (macro) | Recall (macro) | F1 (macro) |
+|---|---|---|---|---|---|
+| CNN simples do zero (4 blocos conv) | 98 mil | 89,2% | 0,821 | 0,808 | 0,810 |
+| **ResNet18, transfer learning** (ImageNet; cabeça → ajuste fino do `layer4`) | 8,4 milhões | **91,9%** | **0,891** | **0,917** | **0,900** |
+
+Recall por classe — ResNet18: Normal 0,955 · MI 1,000 (4 de 4) · PMI 0,769 · HB 0,943; CNN do zero: Normal
+1,000 · MI 0,500 (2 de 4, os dois confundidos com PMI) · PMI 0,846 · HB 0,886. A classe **PMI** (infarto antigo)
+está em 4 dos 6 erros da ResNet e em 6 dos 8 da CNN, como verdadeira ou como prevista. A ResNet ganhou porque
+erra menos onde custa mais: não deixou passar nenhum infarto agudo. Matrizes de confusão, curvas e Grad-CAM em
+[`document/resultados/`](resultados/).
+
+**Experimento de vazamento (seção 7.1 do notebook):** a mesma CNN, treinada com a divisão ingênua por arquivo,
+acerta **92,9%** das 84 imagens de teste que têm cópia idêntica no treino e **85,7%** das 56 que não têm. A
+diferença de 7 pontos é memória, não aprendizado — e é o que um relatório com divisão por arquivo somaria ao resultado.
+
+## 5. Protótipo
+
+Duas formas de uso, com o mesmo pré-processamento do treino: (1) a função `assistente_ecg` no notebook, com
+botão de envio de imagem no Colab; (2) uma interface web em Flask (`src/fase4/app/`) que mostra a classe, a
+probabilidade de cada classe, o mapa **Grad-CAM** (onde o modelo olhou) e um aviso de que não é diagnóstico.
+A imagem enviada é processada em memória e não é gravada. Confiança abaixo de 60% gera alerta de leitura prioritária.
+
+## 6. Limitações
+
+- **Teste pequeno:** 74 imagens, só **4 de MI**. Cada erro em MI muda o recall dessa classe em 25 pontos: o
+  número de MI é indicativo, não conclusivo.
+- **Um hospital, um aparelho, um layout:** sem teste em ECG de outro equipamento, foto de laudo ou outra calibração.
+- **Rótulos dos autores do dataset**, sem revisão de cardiologista neste trabalho.
+- **Uso clínico exige regularização:** software que apoia diagnóstico é dispositivo médico (SaMD) e, no Brasil,
+  segue a RDC Anvisa nº 657/2022.

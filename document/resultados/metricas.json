@@ -1,0 +1,91 @@
+{
+  "CNN do zero": {
+    "acurácia": 0.8918918918918919,
+    "precisão (macro)": 0.8213541666666666,
+    "recall (macro)": 0.807967032967033,
+    "F1 (macro)": 0.8097594326504125,
+    "tempo de treino (s)": 672.3147003650665
+  },
+  "ResNet18 transfer learning": {
+    "acurácia": 0.918918918918919,
+    "precisão (macro)": 0.8912478825522303,
+    "recall (macro)": 0.9166583416583416,
+    "F1 (macro)": 0.8996031746031745,
+    "tempo de treino (s)": 1173.1481280326843
+  },
+  "recall_por_classe": {
+    "CNN do zero": {
+      "Normal": 1.0,
+      "Infarto agudo (MI)": 0.5,
+      "Histórico de infarto (PMI)": 0.8461538461538461,
+      "Batimento anormal (HB)": 0.8857142857142857
+    },
+    "ResNet18 transfer learning": {
+      "Normal": 0.9545454545454546,
+      "Infarto agudo (MI)": 1.0,
+      "Histórico de infarto (PMI)": 0.7692307692307693,
+      "Batimento anormal (HB)": 0.9428571428571428
+    }
+  },
+  "divisao": {
+    "Normal": {
+      "treino": 99,
+      "validacao": 21,
+      "teste": 22
+    },
+    "MI": {
+      "treino": 21,
+      "validacao": 5,
+      "teste": 4
+    },
+    "PMI": {
+      "treino": 60,
+      "validacao": 13,
+      "teste": 13
+    },
+    "HB": {
+      "treino": 163,
+      "validacao": 35,
+      "teste": 35
+    },
+    "total": {
+      "treino": 343,
+      "validacao": 74,
+      "teste": 74
+    }
+  },
+  "auditoria": {
+    "arquivos": 928,
+    "imagens_unicas": 491,
+    "por_classe": {
+      "Normal": {
+        "arquivos": 284,
+        "unicas": 142
+      },
+      "MI": {
+        "arquivos": 239,
+        "unicas": 30
+      },
+      "PMI": {
+        "arquivos": 172,
+        "unicas": 86
+      },
+      "HB": {
+        "arquivos": 233,
+        "unicas": 233
+      }
+    },
+    "rotulo_misto": 0,
+    "quase_duplicatas": 0,
+    "layout_padrao": 928
+  },
+  "vazamento": {
+    "teste_com_copia_no_treino": 0.6,
+    "acc_ingenua": 0.9,
+    "f1_ingenua": 0.8847331564204629,
+    "acc_deduplicada": 0.8918918918918919,
+    "f1_deduplicada": 0.8097594326504125,
+    "acc_ingenua_com_copia": 0.9285714285714286,
+    "acc_ingenua_sem_copia": 0.8571428571428571
+  }
+}

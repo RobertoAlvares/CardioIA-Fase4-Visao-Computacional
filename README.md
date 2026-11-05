@@ -6,67 +6,146 @@
 
 <br>
 
-# Nome do projeto
+# CardioIA · Fase 4 — Assistente Cardiológico Virtual com Visão Computacional
 
-## Nome do grupo
+## Grupo 2 — integrante único
 
-## 👨‍🎓 Integrantes: 
-- <a href="https://www.linkedin.com/company/inova-fusca">Nome do integrante 1</a>
-- <a href="https://www.linkedin.com/company/inova-fusca">Nome do integrante 2</a>
-- <a href="https://www.linkedin.com/company/inova-fusca">Nome do integrante 3</a> 
-- <a href="https://www.linkedin.com/company/inova-fusca">Nome do integrante 4</a> 
-- <a href="https://www.linkedin.com/company/inova-fusca">Nome do integrante 5</a>
+## 👨‍🎓 Integrantes:
+- Roberto Almeida Alvares — RM568265
 
 ## 👩‍🏫 Professores:
-### Tutor(a) 
-- <a href="https://www.linkedin.com/company/inova-fusca">Nome do Tutor</a>
+### Tutor(a)
+- <a href="https://www.linkedin.com/in/leonardoorabona/">Leonardo Ruiz Orabona</a>
 ### Coordenador(a)
-- <a href="https://www.linkedin.com/company/inova-fusca">Nome do Coordenador</a>
+- <a href="https://www.linkedin.com/in/andre-godoi-chiovato-83730228/">André Godoi Chiovato</a>
 
+## ✅ Onde está cada item do enunciado
+
+**Atividade: Cap 1 — Visão Computacional na Clínica.** Notebook (Google Colab):
+[`src/fase4/CardioIA_Fase4_Visao_Computacional.ipynb`](src/fase4/CardioIA_Fase4_Visao_Computacional.ipynb) ·
+Relatório: [`document/fase4_relatorio.md`](document/fase4_relatorio.md)
+
+| Item do enunciado | Onde está |
+|---|---|
+| **Parte 1** · Selecionar um dataset público de imagens médicas | ECG de 12 derivações, Khan & Hussain, Mendeley Data, CC BY 4.0 — notebook seção 1 · [relatório §1](document/fase4_relatorio.md#1-dataset-escolhido) |
+| **Parte 1** · Redimensionamento, normalização e conversão de formatos | notebook seção 4 (recorte → cinza → sem grade → 224×384 → JPEG para PNG → tensor normalizado) · [relatório §3](document/fase4_relatorio.md#3-pipeline-de-pré-processamento-parte-1) |
+| **Parte 1** · Criação de conjuntos de treino, validação e teste | notebook seção 5: **343 / 74 / 74**, depois de deduplicar · [`divisao_conjuntos.csv`](document/resultados/divisao_conjuntos.csv) |
+| **Parte 1** · Documentar as etapas do pipeline | [relatório §2 e §3](document/fase4_relatorio.md#2-auditoria-antes-de-treinar--o-achado-que-mudou-o-pipeline) · figuras [etapas](document/resultados/02_etapas_preprocessamento.png) |
+| **Parte 1** · Notebook Python (Google Colab) com o pré-processamento | [`CardioIA_Fase4_Visao_Computacional.ipynb`](src/fase4/CardioIA_Fase4_Visao_Computacional.ipynb), seções 1 a 5 |
+| **Parte 1** · Relatório curto (1 a 2 páginas) com etapas e justificativas | [`document/fase4_relatorio.md`](document/fase4_relatorio.md) |
+| **Parte 2** · CNN em Python para classificar as imagens pré-processadas | notebook seções 6 a 8 |
+| **Parte 2** · Treino de uma **CNN simples do zero** | notebook seção 6 (4 blocos convolucionais, 98 mil parâmetros) |
+| **Parte 2** · **Transfer Learning** com modelo pré-treinado (VGG16 ou ResNet) | notebook seção 8: **ResNet18** (ImageNet), cabeça + ajuste fino do `layer4` |
+| **Parte 2** · Métricas: acurácia, matriz de confusão, precisão, recall, F1-score | notebook seções 7 e 9 · [Resultados](#-resultados) |
+| **Parte 2** · Prints das métricas de avaliação | [CNN do zero](document/resultados/metricas_CNN_do_zero.png) · [ResNet18](document/resultados/metricas_ResNet18_transfer_learning.png) · [`metricas.json`](document/resultados/metricas.json) |
+| **Parte 2** · Protótipo de apresentação dos resultados (notebook interativo ou app simples) | notebook seção 11 (`assistente_ecg` + envio de imagem no Colab) **e** interface web Flask em [`src/fase4/app/`](src/fase4/app/) · [prints](#-protótipo) |
+| Eficiência, confiabilidade e responsabilidade no uso dos dados em saúde | [Responsabilidade no uso dos dados](#-responsabilidade-no-uso-dos-dados) |
 
 ## 📜 Descrição
 
-*Descreva seu projeto com base no texto do PBL (até 600 palavras)*
+O **CardioIA** simula um ecossistema de cardiologia inteligente. Nesta fase ele ganha olhos: um assistente que
+recebe a imagem de um **laudo de ECG de 12 derivações**, prepara a imagem e a classifica em quatro classes —
+**Normal**, **Infarto agudo (MI)**, **Histórico de infarto (PMI)** e **Batimento anormal (HB)** —, mostrando onde
+o modelo olhou para decidir.
 
+O dataset é o mesmo de onde saíram as imagens da Fase 1: *ECG Images dataset of Cardiac Patients*, de
+**Ali Haider Khan e Muzammil Hussain**, Mendeley Data v2, DOI
+[10.17632/gwbz3fsgp8.2](https://doi.org/10.17632/gwbz3fsgp8.2), licença **CC BY 4.0**. Alterações feitas
+aqui: recorte, tons de cinza, remoção da grade e redimensionamento.
+
+### O achado que mudou o projeto: 928 arquivos, 491 imagens
+
+Antes de treinar, o notebook compara o SHA-256 dos pixels de todas as imagens. Resultado:
+
+| Classe | Arquivos | Imagens únicas |
+|---|---|---|
+| Normal | 284 | 142 |
+| Infarto agudo (MI) | 239 | **30** (cada uma repetida 8 vezes) |
+| Histórico de infarto (PMI) | 172 | 86 |
+| Batimento anormal (HB) | 233 | 233 |
+
+Com a divisão usual por arquivo, **60% do teste teria cópia idêntica no treino** (100% das imagens de MI). Para
+medir o efeito, a mesma CNN foi treinada com essa divisão ingênua: ela acerta **92,9%** das imagens de teste que
+têm cópia no treino e **85,7%** das que não têm. Esses 7 pontos são memória. Por isso este trabalho **deduplica
+antes de dividir** e compensa o desbalanceamento que sobra com pesos por classe.
+
+## 📊 Resultados
+
+Teste com **74 imagens únicas, nunca vistas no treino** (usado uma vez, no fim):
+
+| Modelo | Acurácia | Precisão (macro) | Recall (macro) | F1 (macro) | Recall de MI |
+|---|---|---|---|---|---|
+| CNN simples do zero | 89,2% | 0,821 | 0,808 | 0,810 | 2 de 4 |
+| **ResNet18 · transfer learning** | **91,9%** | **0,891** | **0,917** | **0,900** | **4 de 4** |
+
+| CNN do zero | ResNet18 (transfer learning) |
+|---|---|
+| ![](document/resultados/metricas_CNN_do_zero.png) | ![](document/resultados/metricas_ResNet18_transfer_learning.png) |
+
+A ResNet18 foi escolhida para o protótipo: maior F1 e nenhum infarto agudo perdido. **Ressalva:** o teste tem só
+4 imagens de MI, porque o dataset só tem 30 laudos únicos dessa classe; o número de MI é indicativo.
+
+**Onde o modelo olha (Grad-CAM)** — inclui dois erros, de propósito:
+
+![Grad-CAM](document/resultados/gradcam_exemplos.png)
+
+## 🖥 Protótipo
+
+Interface web em Flask: envio da imagem, classe prevista, probabilidade de cada classe, mapa Grad-CAM e aviso de
+uso. Confiança abaixo de 60% gera alerta de leitura médica prioritária.
+
+| Resultado (exame de teste) | Tela inicial | Erro tratado |
+|---|---|---|
+| ![](document/resultados/app_resultado_upload.png) | ![](document/resultados/app_inicio.png) | ![](document/resultados/app_erro.png) |
+
+Teste automatizado da interface ([`testa_interface.py`](src/fase4/app/testa_interface.py)), com os 8 exemplos do
+conjunto de teste: 6 acertos, 2 erros (HB→PMI e PMI→HB, os mesmos que aparecem no Grad-CAM) e o caso de arquivo
+inválido tratado com mensagem.
+
+## 🛡 Responsabilidade no uso dos dados
+
+- **Dado pessoal fora antes de tudo.** O cabeçalho do laudo tem ID do paciente, sexo e data/hora; o rodapé, a
+  frequência cardíaca. O recorte remove os dois antes do treino e antes de qualquer análise no protótipo
+  (minimização, LGPD art. 6º, III). As figuras deste repositório mostram o laudo original com essas áreas tarjadas.
+- **O protótipo não grava a imagem enviada:** processa em memória e descarta.
+- **Medir antes de confiar:** a auditoria de duplicatas e o experimento de vazamento mostram por que o número
+  publicado aqui é menor do que uma divisão ingênua daria.
+- **Explicabilidade:** cada resposta vem com o Grad-CAM, para o médico ver se o modelo olhou o traçado.
+- **Limites declarados:** um hospital, um aparelho, um layout; rótulos dos autores; sem validação clínica. Uso
+  clínico real exigiria regularização como software de dispositivo médico (RDC Anvisa nº 657/2022).
+- **Eficiência:** tudo treinado em CPU (CNN em ~10 min, ResNet18 em ~16 min); a imagem cai de 2213×1572 para
+  224×384 sem perder o traçado.
 
 ## 📁 Estrutura de pastas
 
-Dentre os arquivos e pastas presentes na raiz do projeto, definem-se:
+- **`src/fase4/`** notebook do Colab (`.ipynb`) e a mesma fonte em texto (`cardioia_visao.py`).
+- **`src/fase4/app/`** interface Flask (`app.py`), pré-processamento/modelos/Grad-CAM (`ecg.py`) e o teste da interface.
+- **`document/`** relatório da fase e `resultados/` (métricas, matrizes, Grad-CAM, prints, divisão dos conjuntos).
+- **`scripts/`** `monta_notebook.py`: gera o `.ipynb` a partir de `cardioia_visao.py` e o executa.
 
-- <b>.github</b>: Nesta pasta ficarão os arquivos de configuração específicos do GitHub que ajudam a gerenciar e automatizar processos no repositório.
-
-- <b>assets</b>: aqui estão os arquivos relacionados a elementos não-estruturados deste repositório, como imagens.
-
-- <b>config</b>: Posicione aqui arquivos de configuração que são usados para definir parâmetros e ajustes do projeto.
-
-- <b>document</b>: aqui estão todos os documentos do projeto que as atividades poderão pedir. Na subpasta "other", adicione documentos complementares e menos importantes.
-
-- <b>scripts</b>: Posicione aqui scripts auxiliares para tarefas específicas do seu projeto. Exemplo: deploy, migrações de banco de dados, backups.
-
-- <b>src</b>: Todo o código fonte criado para o desenvolvimento do projeto ao longo das 7 fases.
-
-- <b>README.md</b>: arquivo que serve como guia e explicação geral sobre o projeto (o mesmo que você está lendo agora).
+As imagens do dataset e os pesos dos modelos (ResNet18: 43 MB) **não estão no repositório**: o notebook baixa
+o dataset do Mendeley e gera os pesos.
 
 ## 🔧 Como executar o código
 
-*Acrescentar as informações necessárias sobre pré-requisitos (IDEs, serviços, bibliotecas etc.) e instalação básica do projeto, descrevendo eventuais versões utilizadas. Colocar um passo a passo de como o leitor pode baixar o seu código e executá-lo a partir de sua máquina ou seu repositório. Considere a explicação organizada em fase.*
+**No Google Colab:** abrir o `.ipynb` e *Ambiente de execução → Executar tudo*. O notebook baixa o dataset
+(~200 MB compactado), confere o SHA-256 de cada imagem, treina os dois modelos e abre o envio de imagem.
 
+**Localmente** (Python 3.11+, testado com 3.13, CPU):
+
+```bash
+pip install torch torchvision scikit-learn pandas matplotlib pillow flask nbformat nbclient ipykernel
+python scripts/monta_notebook.py --executar          # dados e saídas em ~/.cardioia-ecg
+set CARDIOIA_MODELO=%USERPROFILE%\.cardioia-ecg\saida\resnet18_app.pt
+python src/fase4/app/app.py                           # http://127.0.0.1:5000
+```
 
 ## 🗃 Histórico de lançamentos
 
-* 0.5.0 - XX/XX/2024
-    * 
-* 0.4.0 - XX/XX/2024
-    * 
-* 0.3.0 - XX/XX/2024
-    * 
-* 0.2.0 - XX/XX/2024
-    * 
-* 0.1.0 - XX/XX/2024
-    *
+* 1.0.0 - 11/2026
+    * Fase 4: pré-processamento de ECG com auditoria de duplicatas, CNN do zero, ResNet18 com transfer
+      learning, Grad-CAM e protótipo web.
 
 ## 📋 Licença
 
 <img style="height:22px!important;margin-left:3px;vertical-align:text-bottom;" src="https://mirrors.creativecommons.org/presskit/icons/cc.svg?ref=chooser-v1"><img style="height:22px!important;margin-left:3px;vertical-align:text-bottom;" src="https://mirrors.creativecommons.org/presskit/icons/by.svg?ref=chooser-v1"><p xmlns:cc="http://creativecommons.org/ns#" xmlns:dct="http://purl.org/dc/terms/"><a property="dct:title" rel="cc:attributionURL" href="https://github.com/agodoi/template">MODELO GIT FIAP</a> por <a rel="cc:attributionURL dct:creator" property="cc:attributionName" href="https://fiap.com.br">Fiap</a> está licenciado sobre <a href="http://creativecommons.org/licenses/by/4.0/?ref=chooser-v1" target="_blank" rel="license noopener noreferrer" style="display:inline-block;">Attribution 4.0 International</a>.</p>
-
-
