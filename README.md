@@ -113,7 +113,7 @@ inválido tratado com mensagem.
 - **Explicabilidade:** cada resposta vem com o Grad-CAM, para o médico ver se o modelo olhou o traçado.
 - **Limites declarados:** um hospital, um aparelho, um layout; rótulos dos autores; sem validação clínica. Uso
   clínico real exigiria regularização como software de dispositivo médico (RDC Anvisa nº 657/2022).
-- **Eficiência:** tudo treinado em CPU (CNN em ~10 min, ResNet18 em ~16 min); a imagem cai de 2213×1572 para
+- **Eficiência:** tudo treinado em CPU (CNN em ~10 min, ResNet18 em ~20 min); a imagem cai de 2213×1572 para
   224×384 sem perder o traçado.
 
 ## 📁 Estrutura de pastas
