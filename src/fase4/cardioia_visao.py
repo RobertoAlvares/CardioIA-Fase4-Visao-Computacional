@@ -24,10 +24,10 @@
 # Mendeley Data, v2, DOI [10.17632/gwbz3fsgp8.2](https://doi.org/10.17632/gwbz3fsgp8.2),
 # licença **CC BY 4.0**. Coletado no Ch. Pervaiz Elahi Institute of Cardiology, Multan, Paquistão.
 # **Alterações feitas aqui** (exigência da CC BY): recorte da área do traçado, tons de cinza,
-# remoção da grade milimetrada e redimensionamento.
+# atenuação da grade milimetrada e redimensionamento.
 #
 # **Como rodar no Google Colab:** `Ambiente de execução → Executar tudo`. A célula 1 baixa o
-# dataset (~615 MB) direto do Mendeley. GPU acelera, mas não é obrigatória: tudo foi executado
+# dataset (~200 MB compactado, 615 MB descompactado) direto do Mendeley. GPU acelera, mas não é obrigatória: tudo foi executado localmente
 # em CPU (as saídas abaixo vêm dessa execução).
 
 # %%
@@ -184,8 +184,8 @@ print(f"Distância mínima entre duas imagens únicas: {dist.min()} bits (median
 # |---|---|---|
 # | 4.1 Recorte | corta só a área do traçado, com coordenadas fixas calibradas no layout do laudo (as 928 imagens têm 2213×1572 e o mesmo layout de impressão, seção 2) | tira **ID, sexo e data** do paciente (LGPD: minimização) e o **texto do rodapé** (frequência cardíaca), que seria atalho para a resposta |
 # | 4.2 Tons de cinza | RGB → 1 canal | a cor não carrega informação clínica; o traço é preto |
-# | 4.3 Remoção da grade | limiar: o que não é traço escuro vira fundo branco | a grade milimetrada é igual em todas as classes: é ruído para a CNN |
-# | 4.4 Redimensionamento | 2213×1572 → **224×384** (altura×largura), interpolação por área | mantém a proporção do traçado (~1,7) e cabe em CPU |
+# | 4.3 Atenuação da grade | limiar: o que não é traço escuro vira fundo branco (a grade milimetrada some; o pontilhado fino mais escuro permanece) | a grade milimetrada é igual em todas as classes: é ruído para a CNN |
+# | 4.4 Redimensionamento | área do traçado (~2068×1199) → **384×224** (largura×altura), interpolação por área | mantém a proporção do traçado (~1,7) e cabe em CPU |
 # | 4.5 Conversão de formato | JPEG → **PNG** em cache (sem perda) e depois tensor `float32` | o JPEG tem artefato de compressão; o PNG não acrescenta nenhum |
 # | 4.6 Normalização | pixel/255 → [0,1], depois média e desvio do **treino** | a média vem só do treino para não vazar informação do teste |
 
@@ -324,7 +324,7 @@ def carregadores(canais, df=None, lote=16):
 # ## 6. CNN simples, treinada do zero (Parte 2)
 #
 # Quatro blocos convolução → normalização em lote → ReLU → *max pooling*, seguidos de *global average
-# pooling*, *dropout* e uma camada linear. Pequena de propósito: com ~650 imagens de treino, uma rede
+# pooling*, *dropout* e uma camada linear. Pequena de propósito: com 343 imagens de treino, uma rede
 # grande decoraria o conjunto.
 
 # %%
@@ -407,7 +407,7 @@ res_cnn["tempo de treino (s)"] = tempo_cnn
 # %% [markdown]
 # ### 7.1 E se não tivéssemos deduplicado? (experimento de vazamento)
 #
-# Mesma CNN, mesmos hiperparâmetros, mas com a divisão **ingênua**: 70/15/15 por **arquivo**, sobre os 928
+# Mesma arquitetura de CNN (aqui com 15 épocas, paciência 5 e sem pesos por classe), mas com a divisão **ingênua**: 70/15/15 por **arquivo**, sobre os 928
 # arquivos, sem olhar duplicatas. Os dois testes têm imagens diferentes, então a comparação direta entre eles é
 # só indicativa. A medida que isola o efeito é outra: o **mesmo** modelo ingênuo nas imagens de teste que têm
 # cópia no treino contra as que não têm.
@@ -494,7 +494,7 @@ metricas["vazamento"] = {"teste_com_copia_no_treino": float(vazou.mean()), "acc_
 # ## 10. Onde o modelo olha — Grad-CAM
 #
 # O Grad-CAM pinta as regiões que mais pesaram na decisão. Serve para conferir se o modelo olha
-# o traçado (complexos QRS, segmento ST) e não um artefato (borda, rótulo de derivação).
+# o traçado, e quais derivações, e não um artefato (borda, rótulo de derivação). O mapa sai da `layer4` (7×12), então mostra regiões, não ondas isoladas como o segmento ST.
 
 # %%
 def grad_cam(modelo, camada, x, classe=None):
@@ -530,7 +530,8 @@ plt.tight_layout(); plt.savefig(SAIDA / "gradcam_exemplos.png", dpi=80); plt.sho
 # No Colab, o botão abaixo permite enviar um JPG de ECG. A versão web (Flask) está em `src/fase4/app/`.
 
 # %%
-MELHOR = "ResNet18 transfer learning" if res_tl["F1 (macro)"] >= res_cnn["F1 (macro)"] else "CNN do zero"
+# escolha pelo melhor F1 de VALIDAÇÃO (o teste fica só para o relato): ResNet18 0,856 × CNN 0,835
+MELHOR = "ResNet18 transfer learning" if hist_tl["f1_val"].max() >= hist_cnn["f1_val"].max() else "CNN do zero"
 AVISO = ("Apoio à decisão em protótipo acadêmico. Não é diagnóstico: o resultado precisa ser revisto "
          "por médico, e o modelo foi avaliado só em laudos de um hospital e de um modelo de eletrocardiógrafo.")
 
@@ -589,7 +590,7 @@ print("Arquivos em", SAIDA, ":", sorted(p.name for p in SAIDA.iterdir()))
 #   (minimização); por isso não há como medir desempenho por sexo ou idade com este recorte.
 # - **Rótulos do dataset, não deste trabalho:** as 4 classes vêm dos autores; não há laudo de cardiologista
 #   revisando cada imagem nem a definição clínica de "batimento anormal".
-# - **Teste pequeno e MI com poucos laudos:** depois da deduplicação, o teste tem ~75 imagens e só ~5 de
+# - **Teste pequeno e MI com poucos laudos:** depois da deduplicação, o teste tem 74 imagens e só
 #   4 de infarto agudo (os 30 laudos únicos de MI viram 21/5/4). Cada erro de MI move o recall dessa classe em
 #   25 pontos percentuais: os números de MI são indicativos, não conclusivos.
 # - **Dataset com duplicatas:** quem usar este dataset com divisão por arquivo vai medir memória (seção 7.1).

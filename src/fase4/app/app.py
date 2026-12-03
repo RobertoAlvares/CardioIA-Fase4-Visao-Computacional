@@ -1,7 +1,7 @@
 """Assistente Cardiológico Virtual — protótipo web (Flask).
 
 Envie a imagem de um laudo de ECG de 12 derivações e veja a classe prevista, a probabilidade
-de cada classe e o mapa Grad-CAM. A imagem é processada em memória e não é gravada.
+de cada classe e o mapa Grad-CAM. A imagem não é armazenada (upload grande pode passar por arquivo temporário, apagado ao fim da requisição).
 
 Uso:
     set CARDIOIA_MODELO=caminho/resnet18_app.pt   (gerado pelo notebook, seção 11)
@@ -68,7 +68,7 @@ O modelo foi treinado e testado com laudos de um único hospital e de um único 
 </form>
 {% if exemplos %}<div class="ex"><br><small>Ou um exemplo do conjunto de teste (nunca visto no treino):</small><br>
 {% for e in exemplos %}<a href="/exemplo/{{ e }}">{{ e }}</a>{% endfor %}</div>{% endif %}
-<p><small>A imagem é processada em memória e descartada: nada é gravado. O cabeçalho do laudo (ID, sexo, data) é recortado antes da análise.</small></p>
+<p><small>A imagem não é armazenada: é analisada e descartada ao fim da requisição. O cabeçalho do laudo (ID, sexo, data) é recortado antes da análise.</small></p>
 </div>
 
 {% if erro %}<div class="erro">{{ erro }}</div>{% endif %}
@@ -83,7 +83,7 @@ O modelo foi treinado e testado com laudos de um único hospital e de um único 
 <div class="trilho"><div class="enchimento" style="width:{{ b.pct }}%"></div></div><span>{{ b.pct }}%</span></div>{% endfor %}
 <p><small>Arquivo: {{ r.arquivo }}{% if r.verdadeiro %} · rótulo do dataset: <b>{{ r.verdadeiro }}</b>{% endif %}</small></p>
 <img class="ecg" src="data:image/png;base64,{{ r.figura }}" alt="ECG pré-processado com mapa Grad-CAM">
-<p><small>Imagem como o modelo a vê (recortada, sem grade, 224×384). As cores mostram as regiões que mais pesaram na decisão (Grad-CAM).</small></p>
+<p><small>Imagem como o modelo a vê (recortada, grade atenuada, 384×224). As cores mostram as regiões que mais pesaram na decisão (Grad-CAM).</small></p>
 </div>
 {% endif %}
 </body></html>"""

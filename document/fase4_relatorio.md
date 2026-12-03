@@ -12,7 +12,7 @@ Infarto agudo (MI), Histórico de infarto (PMI) e Batimento anormal (HB).
 
 **Por que este e não o NIH Chest X-ray sugerido:** o CardioIA é de cardiologia; este dataset já foi a fonte de
 imagens da Fase 1; tem procedência e licença claras; e cabe no projeto (928 arquivos, ~615 MB, contra ~45 GB).
-**Alterações feitas** (exigência da CC BY): recorte, tons de cinza, remoção da grade e redimensionamento.
+**Alterações feitas** (exigência da CC BY): recorte, tons de cinza, atenuação da grade e redimensionamento.
 
 ## 2. Auditoria antes de treinar — o achado que mudou o pipeline
 
@@ -25,7 +25,7 @@ imagens da Fase 1; tem procedência e licença claras; e cabe no projeto (928 ar
 | **Total** | **928** | **491** | 1,9 |
 
 Comparando o SHA-256 dos pixels decodificados (e também o do arquivo), **só 491 dos 928 arquivos são imagens
-diferentes**. Na classe MI, cada laudo aparece 8 vezes (ex.: `MI(1)`, `MI(31)`, `MI(61)`… `MI(211)` são a mesma
+diferentes**. Na classe MI, quase todo laudo aparece 8 vezes (29 de 30; um aparece 7) (ex.: `MI(1)`, `MI(31)`, `MI(61)`… `MI(211)` são a mesma
 imagem). Nenhuma imagem idêntica tem dois rótulos, e não há quase-duplicatas entre as únicas (distância mínima de
 15 bits em 256 no hash perceptual).
 
@@ -39,8 +39,8 @@ desbalanceamento que sobra (MI vira a menor classe, com 30 imagens) com pesos po
 |---|---|---|
 | Recorte | mantém só a área do traçado; coordenadas fixas, calibradas no layout (as 928 imagens têm 2213×1572 px e o mesmo layout) | o cabeçalho tem **ID do paciente, sexo e data/hora**; o rodapé tem a **frequência cardíaca**. Tirar os dois é minimização (LGPD, art. 6º, III) e evita que a CNN aprenda a "ler" texto em vez da onda |
 | Tons de cinza | RGB → 1 canal | a cor não carrega informação clínica |
-| Remoção da grade | pixel acima de 140 (em 0–255) vira branco | a grade milimetrada é igual em todas as classes: é ruído; o traço é preto |
-| Redimensionamento | 2080×1211 → **384×224**, interpolação por área | preserva a proporção (~1,7) e cabe em CPU; a interpolação por área não cria serrilhado no traço fino |
+| Atenuação da grade | pixel acima de 140 (em 0–255) vira branco; a grade milimetrada some, o pontilhado fino mais escuro permanece | a grade é igual em todas as classes: é ruído; o traço é preto |
+| Redimensionamento | ~2068×1199 (área do traçado) → **384×224** (largura×altura), interpolação por área | preserva a proporção (~1,7) e cabe em CPU; a interpolação por área não cria serrilhado no traço fino |
 | Conversão de formato | JPEG → **PNG** em cache → tensor `float32` | PNG não acrescenta artefato de compressão; o cache evita reprocessar a cada época |
 | Normalização | pixel/255, depois média 0,960 e desvio 0,123 **do treino** | estatística só do treino, para não vazar informação do teste |
 | Divisão | 70/15/15 sobre as 491 únicas, estratificada, semente 42 → **343 / 74 / 74** | validação escolhe a época (parada antecipada); teste usado uma vez |
@@ -61,7 +61,7 @@ erra menos onde custa mais: não deixou passar nenhum infarto agudo. Matrizes de
 
 **Experimento de vazamento (seção 7.1 do notebook):** a mesma CNN, treinada com a divisão ingênua por arquivo,
 acerta **92,9%** das 84 imagens de teste que têm cópia idêntica no treino e **85,7%** das 56 que não têm. A
-diferença de 7 pontos é memória, não aprendizado — e é o que um relatório com divisão por arquivo somaria ao resultado.
+diferença de 7 pontos é em parte memória e em parte composição (HB não tem cópia, então só entra no grupo sem cópia); no F1 macro, a ingênua marca 0,885 contra 0,810 da deduplicada. É o que um relatório com divisão por arquivo somaria ao resultado.
 
 ## 5. Protótipo
 

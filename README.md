@@ -28,7 +28,7 @@ Relatório: [`document/fase4_relatorio.md`](document/fase4_relatorio.md)
 | Item do enunciado | Onde está |
 |---|---|
 | **Parte 1** · Selecionar um dataset público de imagens médicas | ECG de 12 derivações, Khan & Hussain, Mendeley Data, CC BY 4.0 — notebook seção 1 · [relatório §1](document/fase4_relatorio.md#1-dataset-escolhido) |
-| **Parte 1** · Redimensionamento, normalização e conversão de formatos | notebook seção 4 (recorte → cinza → sem grade → 224×384 → JPEG para PNG → tensor normalizado) · [relatório §3](document/fase4_relatorio.md#3-pipeline-de-pré-processamento-parte-1) |
+| **Parte 1** · Redimensionamento, normalização e conversão de formatos | notebook seção 4 (recorte → cinza → grade atenuada → 384×224 → JPEG para PNG → tensor normalizado) · [relatório §3](document/fase4_relatorio.md#3-pipeline-de-pré-processamento-parte-1) |
 | **Parte 1** · Criação de conjuntos de treino, validação e teste | notebook seção 5: **343 / 74 / 74**, depois de deduplicar · [`divisao_conjuntos.csv`](document/resultados/divisao_conjuntos.csv) |
 | **Parte 1** · Documentar as etapas do pipeline | [relatório §2 e §3](document/fase4_relatorio.md#2-auditoria-antes-de-treinar--o-achado-que-mudou-o-pipeline) · figuras [etapas](document/resultados/02_etapas_preprocessamento.png) |
 | **Parte 1** · Notebook Python (Google Colab) com o pré-processamento | [`CardioIA_Fase4_Visao_Computacional.ipynb`](src/fase4/CardioIA_Fase4_Visao_Computacional.ipynb), seções 1 a 5 |
@@ -40,6 +40,17 @@ Relatório: [`document/fase4_relatorio.md`](document/fase4_relatorio.md)
 | **Parte 2** · Prints das métricas de avaliação | [CNN do zero](document/resultados/metricas_CNN_do_zero.png) · [ResNet18](document/resultados/metricas_ResNet18_transfer_learning.png) · [`metricas.json`](document/resultados/metricas.json) |
 | **Parte 2** · Protótipo de apresentação dos resultados (notebook interativo ou app simples) | notebook seção 11 (`assistente_ecg` + envio de imagem no Colab) **e** interface web Flask em [`src/fase4/app/`](src/fase4/app/) · [prints](#-protótipo) |
 | Eficiência, confiabilidade e responsabilidade no uso dos dados em saúde | [Responsabilidade no uso dos dados](#-responsabilidade-no-uso-dos-dados) |
+
+| Critério de avaliação | Onde está |
+|---|---|
+| Pipeline de pré-processamento implementado (3 pts) | notebook seções 1 a 5 · [relatório §2 e §3](document/fase4_relatorio.md) |
+| Treinamento e avaliação de CNN do zero (2 pts) | notebook seções 6, 7 e 7.1 · [métricas](document/resultados/metricas_CNN_do_zero.png) |
+| Implementação de Transfer Learning funcional (2 pts) | notebook seções 8 e 9 · [métricas](document/resultados/metricas_ResNet18_transfer_learning.png) |
+| Apresentação dos resultados em protótipo simples (2 pts) | notebook seção 11 e [interface Flask](src/fase4/app/) · [prints](#-protótipo) |
+| Documentação clara (1 pt) | este README e o [relatório](document/fase4_relatorio.md) |
+
+As saídas do notebook vêm de uma execução local em CPU (Windows, Python 3.13); o mesmo código detecta o Colab e
+usa `/content` como pasta de trabalho.
 
 ## 📜 Descrição
 
@@ -60,13 +71,13 @@ Antes de treinar, o notebook compara o SHA-256 dos pixels de todas as imagens. R
 | Classe | Arquivos | Imagens únicas |
 |---|---|---|
 | Normal | 284 | 142 |
-| Infarto agudo (MI) | 239 | **30** (cada uma repetida 8 vezes) |
+| Infarto agudo (MI) | 239 | **30** (29 aparecem 8 vezes; uma, 7) |
 | Histórico de infarto (PMI) | 172 | 86 |
 | Batimento anormal (HB) | 233 | 233 |
 
 Com a divisão usual por arquivo, **60% do teste teria cópia idêntica no treino** (100% das imagens de MI). Para
 medir o efeito, a mesma CNN foi treinada com essa divisão ingênua: ela acerta **92,9%** das imagens de teste que
-têm cópia no treino e **85,7%** das que não têm. Esses 7 pontos são memória. Por isso este trabalho **deduplica
+têm cópia no treino e **85,7%** das que não têm. Parte desses 7 pontos é memória; a outra parte é composição, porque os dois grupos não têm as mesmas classes (HB não tem cópia, então só entra no grupo sem cópia). No F1 macro, a divisão ingênua marca 0,885 contra 0,810 da deduplicada. Por isso este trabalho **deduplica
 antes de dividir** e compensa o desbalanceamento que sobra com pesos por classe.
 
 ## 📊 Resultados
@@ -85,7 +96,7 @@ Teste com **74 imagens únicas, nunca vistas no treino** (usado uma vez, no fim)
 A ResNet18 foi escolhida para o protótipo: maior F1 e nenhum infarto agudo perdido. **Ressalva:** o teste tem só
 4 imagens de MI, porque o dataset só tem 30 laudos únicos dessa classe; o número de MI é indicativo.
 
-**Onde o modelo olha (Grad-CAM)** — inclui dois erros, de propósito:
+**Onde o modelo olha (Grad-CAM)** — o primeiro exemplo de teste de cada classe, sem escolha a dedo; dois deles são erros:
 
 ![Grad-CAM](document/resultados/gradcam_exemplos.png)
 
@@ -107,14 +118,14 @@ inválido tratado com mensagem.
 - **Dado pessoal fora antes de tudo.** O cabeçalho do laudo tem ID do paciente, sexo e data/hora; o rodapé, a
   frequência cardíaca. O recorte remove os dois antes do treino e antes de qualquer análise no protótipo
   (minimização, LGPD art. 6º, III). As figuras deste repositório mostram o laudo original com essas áreas tarjadas.
-- **O protótipo não grava a imagem enviada:** processa em memória e descarta.
+- **O protótipo não grava a imagem enviada:** não armazena; upload grande pode passar por arquivo temporário do servidor, apagado ao fim da requisição.
 - **Medir antes de confiar:** a auditoria de duplicatas e o experimento de vazamento mostram por que o número
   publicado aqui é menor do que uma divisão ingênua daria.
 - **Explicabilidade:** cada resposta vem com o Grad-CAM, para o médico ver se o modelo olhou o traçado.
 - **Limites declarados:** um hospital, um aparelho, um layout; rótulos dos autores; sem validação clínica. Uso
   clínico real exigiria regularização como software de dispositivo médico (RDC Anvisa nº 657/2022).
-- **Eficiência:** tudo treinado em CPU (CNN em ~11 min, ResNet18 em ~20 min); a imagem cai de 2213×1572 para
-  384×224 sem perder o traçado.
+- **Eficiência:** tudo treinado em CPU (CNN em ~11 min, ResNet18 em ~20 min); a imagem cai de 2213×1572 (área do traçado ~2068×1199) para
+  384×224 (largura×altura) sem perder o traçado.
 
 ## 📁 Estrutura de pastas
 
@@ -134,7 +145,7 @@ o dataset do Mendeley e gera os pesos.
 **Localmente** (Python 3.11+, testado com 3.13, CPU):
 
 ```bash
-pip install torch torchvision scikit-learn pandas matplotlib pillow flask nbformat nbclient ipykernel
+pip install torch torchvision scikit-learn pandas matplotlib pillow flask nbformat nbclient ipykernel playwright
 python scripts/monta_notebook.py --executar          # dados e saídas em ~/.cardioia-ecg
 set CARDIOIA_MODELO=%USERPROFILE%\.cardioia-ecg\saida\resnet18_app.pt
 python src/fase4/app/app.py                           # http://127.0.0.1:5000
