@@ -40,6 +40,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from PIL import Image
+from IPython.display import display
 
 import torch
 import torch.nn as nn
@@ -56,8 +57,8 @@ random.seed(SEMENTE); np.random.seed(SEMENTE); torch.manual_seed(SEMENTE)
 torch.use_deterministic_algorithms(True, warn_only=True)
 DISPOSITIVO = "cuda" if torch.cuda.is_available() else "cpu"
 
-NO_COLAB = "google.colab" in sys.modules
-BASE = Path("/content/cardioia_ecg") if NO_COLAB else Path(os.environ.get("CARDIOIA_ECG", Path.home() / ".cardioia-ecg"))
+EM_COLAB = "google.colab" in sys.modules
+BASE = Path("/content/cardioia_ecg") if EM_COLAB else Path(os.environ.get("CARDIOIA_ECG", Path.home() / ".cardioia-ecg"))
 SAIDA = Path(os.environ.get("CARDIOIA_SAIDA", BASE / "saida"))
 BASE.mkdir(parents=True, exist_ok=True); SAIDA.mkdir(parents=True, exist_ok=True)
 
@@ -220,7 +221,7 @@ sg = Image.fromarray(np.where(np.asarray(cz) < LIMIAR_TRACO, np.asarray(cz), 255
 fin, _ = preprocessar(ex)
 fig, eixos = plt.subplots(1, 4, figsize=(22, 4))
 for ax, im, t in zip(eixos, [tarjar(rgb), cz, sg, fin], ["original (cabeçalho e rodapé tarjados)", "4.1–4.2 recorte + cinza",
-                                                  "4.3 sem a grade", f"4.4 {ALTURA}×{LARGURA}"]):
+                                                  "4.3 grade atenuada", f"4.4 {LARGURA}×{ALTURA} (largura×altura)"]):
     ax.imshow(im, cmap="gray"); ax.set_title(t); ax.axis("off")
 plt.tight_layout(); plt.savefig(SAIDA / "02_etapas_preprocessamento.png", dpi=80); plt.show()
 
@@ -458,7 +459,7 @@ hist_tl1 = treinar(resnet, tr3, va3, epocas=5, lr=3e-3, nome="resnet18_tl", paci
 
 for nome_p, p in resnet.named_parameters():
     p.requires_grad = nome_p.startswith(("layer4.", "fc."))
-hist_tl2 = treinar(resnet, tr3, va3, epocas=15, lr=3e-4, nome="resnet18_tl", paciencia=5,
+hist_tl2 = treinar(resnet, tr3, va3, epocas=15, lr=3e-4, nome="resnet18_tl_ajuste_fino", paciencia=5,
                    params=[p for p in resnet.parameters() if p.requires_grad], pesos=PESOS)
 tempo_tl = time.time() - t0
 hist_tl = pd.concat([hist_tl1, hist_tl2.assign(**{"época": hist_tl2["época"] + len(hist_tl1)})], ignore_index=True)
@@ -517,7 +518,7 @@ fig, eixos = plt.subplots(2, 2, figsize=(18, 7))
 for ax, c in zip(eixos.flat, ORDEM):
     i = next(k for k, y in enumerate(ds_te3.y) if y == IDX[c])
     x, _ = ds_te3[i]
-    mapa, prob = grad_cam(resnet, resnet.layer4, x.unsqueeze(0))
+    mapa, prob = grad_cam(resnet, resnet.layer4, x.unsqueeze(0).to(DISPOSITIVO))
     ax.imshow(x[0] * DESVIO + MEDIA, cmap="gray"); ax.imshow(mapa, cmap="jet", alpha=0.35)
     ax.set_title(f"verdadeiro: {CLASSES[c]} · previsto: {CLASSES[ORDEM[prob.argmax()]]} ({prob.max():.0%})"); ax.axis("off")
 plt.tight_layout(); plt.savefig(SAIDA / "gradcam_exemplos.png", dpi=80); plt.show()
@@ -530,8 +531,10 @@ plt.tight_layout(); plt.savefig(SAIDA / "gradcam_exemplos.png", dpi=80); plt.sho
 # No Colab, o botão abaixo permite enviar um JPG de ECG. A versão web (Flask) está em `src/fase4/app/`.
 
 # %%
-# escolha pelo melhor F1 de VALIDAÇÃO (o teste fica só para o relato): ResNet18 0,856 × CNN 0,835
-MELHOR = "ResNet18 transfer learning" if hist_tl["f1_val"].max() >= hist_cnn["f1_val"].max() else "CNN do zero"
+# Escolha pelo melhor F1 de VALIDAÇÃO dos pesos que ficaram em cada modelo; o teste fica só para o relato.
+f1v_tl, f1v_cnn = hist_tl2["f1_val"].max(), hist_cnn["f1_val"].max()
+MELHOR = "ResNet18 transfer learning" if f1v_tl >= f1v_cnn else "CNN do zero"
+print(f"F1 de validação: ResNet18 {f1v_tl:.3f} · CNN do zero {f1v_cnn:.3f} → protótipo usa {MELHOR}")
 AVISO = ("Apoio à decisão em protótipo acadêmico. Não é diagnóstico: o resultado precisa ser revisto "
          "por médico, e o modelo foi avaliado só em laudos de um hospital e de um modelo de eletrocardiógrafo.")
 
@@ -563,16 +566,6 @@ print("Imagem:", exemplo_teste.name)
 assistente_ecg(exemplo_teste)
 
 # %%
-# Envio de imagem própria (funciona no Google Colab)
-if NO_COLAB:
-    from google.colab import files
-    enviados = files.upload()
-    for nome_arq, conteudo in enviados.items():
-        print(nome_arq); assistente_ecg(Image.open(io.BytesIO(conteudo)))
-else:
-    print("Fora do Colab: use assistente_ecg('caminho/do/ecg.jpg') ou a interface web em src/fase4/app/.")
-
-# %%
 # Salva o necessário para a interface web
 torch.save({"estado": cnn.state_dict(), "media": MEDIA, "desvio": DESVIO, "ordem": ORDEM, "classes": CLASSES,
             "altura": ALTURA, "largura": LARGURA, "limiar_traco": LIMIAR_TRACO}, SAIDA / "cnn_do_zero_app.pt")
@@ -580,6 +573,25 @@ torch.save({"estado": resnet.state_dict(), "media": MEDIA, "desvio": DESVIO, "or
             "altura": ALTURA, "largura": LARGURA, "limiar_traco": LIMIAR_TRACO}, SAIDA / "resnet18_app.pt")
 print("Modelo escolhido para o protótipo:", MELHOR)
 print("Arquivos em", SAIDA, ":", sorted(p.name for p in SAIDA.iterdir()))
+
+# Exemplos do conjunto de TESTE para a interface web (2 por classe, nunca vistos no treino)
+EXEMPLOS = BASE / "exemplos_teste"; EXEMPLOS.mkdir(exist_ok=True)
+for p in EXEMPLOS.glob("*.jpg"):
+    p.unlink()  # a pasta é sempre regenerada a partir da divisão atual
+for c in ORDEM:
+    for a in base[(base.conjunto == "teste") & (base.classe == c)].arquivo.iloc[:2]:
+        (EXEMPLOS / a).write_bytes((bruto / a).read_bytes())
+print("Exemplos para a interface:", sorted(p.name for p in EXEMPLOS.glob("*.jpg")))
+
+# %%
+# Envio de imagem própria (funciona no Google Colab)
+if EM_COLAB:
+    from google.colab import files
+    enviados = files.upload()
+    for nome_arq, conteudo in enviados.items():
+        print(nome_arq); assistente_ecg(Image.open(io.BytesIO(conteudo)))
+else:
+    print("Fora do Colab: use assistente_ecg('caminho/do/ecg.jpg') ou a interface web em src/fase4/app/.")
 
 # %% [markdown]
 # ## 12. Limitações

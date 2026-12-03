@@ -4,14 +4,14 @@
     "precisão (macro)": 0.8213541666666666,
     "recall (macro)": 0.807967032967033,
     "F1 (macro)": 0.8097594326504125,
-    "tempo de treino (s)": 672.3147003650665
+    "tempo de treino (s)": 505.2155272960663
   },
   "ResNet18 transfer learning": {
     "acurácia": 0.918918918918919,
     "precisão (macro)": 0.8912478825522303,
     "recall (macro)": 0.9166583416583416,
     "F1 (macro)": 0.8996031746031745,
-    "tempo de treino (s)": 1173.1481280326843
+    "tempo de treino (s)": 777.663253068924
   },
   "recall_por_classe": {
     "CNN do zero": {

@@ -1,0 +1,10 @@
+upload | Infarto agudo (MI) (99% de probabilidade)
+HB(10).jpg | previsto: Histórico de infarto (PMI) (82% de probabilidade) | rótulo: Batimento anormal (HB)
+HB(114).jpg | previsto: Batimento anormal (HB) (57% de probabilidade) | rótulo: Batimento anormal (HB)
+MI(1).jpg | previsto: Infarto agudo (MI) (99% de probabilidade) | rótulo: Infarto agudo (MI)
+MI(105).jpg | previsto: Infarto agudo (MI) (88% de probabilidade) | rótulo: Infarto agudo (MI)
+Normal(104).jpg | previsto: Normal (95% de probabilidade) | rótulo: Normal
+Normal(106).jpg | previsto: Normal (100% de probabilidade) | rótulo: Normal
+PMI(102).jpg | previsto: Batimento anormal (HB) (91% de probabilidade) | rótulo: Histórico de infarto (PMI)
+PMI(112).jpg | previsto: Histórico de infarto (PMI) (61% de probabilidade) | rótulo: Histórico de infarto (PMI)
+erro | O arquivo enviado não é uma imagem válida.

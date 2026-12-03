@@ -59,6 +59,26 @@ está em 4 dos 6 erros da ResNet e em 6 dos 8 da CNN, como verdadeira ou como pr
 erra menos onde custa mais: não deixou passar nenhum infarto agudo. Matrizes de confusão, curvas e Grad-CAM em
 [`document/resultados/`](resultados/).
 
+### Por que treinei assim
+
+**A CNN do zero é pequena de propósito.** Com 343 imagens de treino, uma rede grande decora o conjunto em
+poucas épocas. Quatro blocos de convolução, normalização em lote e *max pooling*, e no fim um *global average
+pooling* no lugar de um `flatten` seguido de camada densa: é isso que segura a rede em 98 mil parâmetros. O resto
+do controle de overfitting é dropout, *weight decay*, aumento leve de dados e parada antecipada pelo F1 de validação.
+
+**A ResNet18 foi treinada em duas etapas.** Primeiro com a base congelada, treinando só a camada final nova
+(extração de características): com poucos dados, é o caminho mais seguro. Depois liberei só o último bloco
+(`layer4`) com taxa de aprendizado dez vezes menor (3e-3 → 3e-4) e agenda cosseno. Liberar a rede inteira com
+taxa alta apagaria o que ela aprendeu no ImageNet sem ter dado suficiente para reaprender.
+
+**ImageNet não é ECG.** A rede foi treinada com fotos, e um laudo é traço preto em fundo branco. As primeiras
+camadas, que detectam bordas e curvas, se aproveitam; as últimas, não. Por isso o ganho da ResNet sobre a CNN
+pequena existe, mas é modesto (F1 0,900 contra 0,810), e por isso o ajuste fino do `layer4` foi necessário: só a
+cabeça treinada parou em F1 de validação 0,59.
+
+**Escolha do modelo pela validação, não pelo teste.** O protótipo usa o modelo de maior F1 de validação
+(ResNet18 0,856 contra 0,835 da CNN). O teste só entra no relato, uma vez.
+
 **Experimento de vazamento (seção 7.1 do notebook):** a mesma CNN, treinada com a divisão ingênua por arquivo,
 acerta **92,9%** das 84 imagens de teste que têm cópia idêntica no treino e **85,7%** das 56 que não têm. A
 diferença de 7 pontos é em parte memória e em parte composição (HB não tem cópia, então só entra no grupo sem cópia); no F1 macro, a ingênua marca 0,885 contra 0,810 da deduplicada. É o que um relatório com divisão por arquivo somaria ao resultado.
@@ -68,7 +88,7 @@ diferença de 7 pontos é em parte memória e em parte composição (HB não tem
 Duas formas de uso, com o mesmo pré-processamento do treino: (1) a função `assistente_ecg` no notebook, com
 botão de envio de imagem no Colab; (2) uma interface web em Flask (`src/fase4/app/`) que mostra a classe, a
 probabilidade de cada classe, o mapa **Grad-CAM** (onde o modelo olhou) e um aviso de que não é diagnóstico.
-A imagem enviada é processada em memória e não é gravada. Confiança abaixo de 60% gera alerta de leitura prioritária.
+A imagem enviada não é armazenada: é analisada e descartada ao fim da requisição. Confiança abaixo de 60% gera alerta de leitura prioritária.
 
 ## 6. Limitações
 

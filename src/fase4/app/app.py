@@ -11,6 +11,7 @@ Uso:
 import base64
 import io
 import os
+import threading
 from pathlib import Path
 
 import matplotlib
@@ -25,6 +26,7 @@ from ecg import Classificador
 MODELO = Path(os.environ.get("CARDIOIA_MODELO", Path.home() / ".cardioia-ecg/saida/resnet18_app.pt"))
 EXEMPLOS = Path(os.environ.get("CARDIOIA_EXEMPLOS", Path.home() / ".cardioia-ecg/exemplos_teste"))
 LIMIAR_CONFIANCA = 0.60
+TRAVA = threading.Lock()  # Grad-CAM usa hooks no modelo compartilhado e o pyplot não é thread-safe
 MAX_MB = 10
 
 clf = Classificador(MODELO)
@@ -94,6 +96,11 @@ def lista_exemplos():
 
 
 def resultado(img, arquivo, verdadeiro=None):
+    with TRAVA:
+        return _resultado(img, arquivo, verdadeiro)
+
+
+def _resultado(img, arquivo, verdadeiro=None):
     proc, mapa, prob, achou = clf.analisar(img)
     ordem, classes = clf.cfg["ordem"], clf.cfg["classes"]
     idx = np.argsort(-prob)
@@ -104,7 +111,7 @@ def resultado(img, arquivo, verdadeiro=None):
     return {
         "titulo": classes[top], "conf": f"{prob[idx[0]]:.0%} de probabilidade", "baixa": prob[idx[0]] < LIMIAR_CONFIANCA,
         "achou": achou, "orientacao": ORIENTACAO[top], "arquivo": arquivo,
-        "verdadeiro": classes[verdadeiro] if verdadeiro else None,
+        "verdadeiro": classes.get(verdadeiro) if verdadeiro else None,
         "barras": [{"nome": classes[ordem[i]], "pct": round(100 * float(prob[i]))} for i in idx],
         "figura": base64.b64encode(buf.getvalue()).decode(),
     }
@@ -127,7 +134,7 @@ def analisar():
         return pagina(erro="Nenhum arquivo enviado."), 400
     try:
         img = Image.open(f.stream); img.load()
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         return pagina(erro="O arquivo enviado não é uma imagem válida."), 400
     return pagina(r=resultado(img, f.filename))
 

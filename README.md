@@ -62,7 +62,7 @@ o modelo olhou para decidir.
 O dataset é o mesmo de onde saíram as imagens da Fase 1: *ECG Images dataset of Cardiac Patients*, de
 **Ali Haider Khan e Muzammil Hussain**, Mendeley Data v2, DOI
 [10.17632/gwbz3fsgp8.2](https://doi.org/10.17632/gwbz3fsgp8.2), licença **CC BY 4.0**. Alterações feitas
-aqui: recorte, tons de cinza, remoção da grade e redimensionamento.
+aqui: recorte, tons de cinza, atenuação da grade e redimensionamento.
 
 ### O achado que mudou o projeto: 928 arquivos, 491 imagens
 
@@ -93,8 +93,15 @@ Teste com **74 imagens únicas, nunca vistas no treino** (usado uma vez, no fim)
 |---|---|
 | ![](document/resultados/metricas_CNN_do_zero.png) | ![](document/resultados/metricas_ResNet18_transfer_learning.png) |
 
-A ResNet18 foi escolhida para o protótipo: maior F1 e nenhum infarto agudo perdido. **Ressalva:** o teste tem só
-4 imagens de MI, porque o dataset só tem 30 laudos únicos dessa classe; o número de MI é indicativo.
+A ResNet18 foi escolhida para o protótipo pelo F1 de validação (0,856 contra 0,835 da CNN); no teste ela também
+não deixou passar nenhum infarto agudo. **Ressalva:** o teste tem só 4 imagens de MI, porque o dataset só tem 30
+laudos únicos dessa classe; o número de MI é indicativo.
+
+O ganho da ResNet é real, mas modesto, e faz sentido: ela aprendeu a enxergar com fotos do ImageNet, e um laudo é
+traço preto em fundo branco. As camadas que detectam bordas e curvas se aproveitam; as últimas precisam ser
+reajustadas. Por isso o treino foi em duas etapas: primeiro só a camada final nova, com a base congelada (só
+isso parou em F1 0,59 na validação), depois o último bloco liberado com taxa de aprendizado dez vezes menor, para
+não apagar o que a rede já sabia. O raciocínio completo está no [relatório](document/fase4_relatorio.md).
 
 **Onde o modelo olha (Grad-CAM)** — o primeiro exemplo de teste de cada classe, sem escolha a dedo; dois deles são erros:
 
@@ -111,7 +118,7 @@ uso. Confiança abaixo de 60% gera alerta de leitura médica prioritária.
 
 Teste automatizado da interface ([`testa_interface.py`](src/fase4/app/testa_interface.py)), com os 8 exemplos do
 conjunto de teste: 6 acertos, 2 erros (HB→PMI e PMI→HB, os mesmos que aparecem no Grad-CAM) e o caso de arquivo
-inválido tratado com mensagem.
+inválido tratado com mensagem. Saída completa em [`teste_interface.txt`](document/resultados/teste_interface.txt).
 
 ## 🛡 Responsabilidade no uso dos dados
 
@@ -124,7 +131,7 @@ inválido tratado com mensagem.
 - **Explicabilidade:** cada resposta vem com o Grad-CAM, para o médico ver se o modelo olhou o traçado.
 - **Limites declarados:** um hospital, um aparelho, um layout; rótulos dos autores; sem validação clínica. Uso
   clínico real exigiria regularização como software de dispositivo médico (RDC Anvisa nº 657/2022).
-- **Eficiência:** tudo treinado em CPU (CNN em ~11 min, ResNet18 em ~20 min); a imagem cai de 2213×1572 (área do traçado ~2068×1199) para
+- **Eficiência:** tudo treinado em CPU (CNN em ~8 min, ResNet18 em ~13 min; 505 s e 778 s nesta execução); a imagem cai de 2213×1572 (área do traçado ~2068×1199) para
   384×224 (largura×altura) sem perder o traçado.
 
 ## 📁 Estrutura de pastas
